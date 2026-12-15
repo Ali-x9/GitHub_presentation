@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Presentation: Git &amp; GitHub + Codespaces Live Lab | الباش مهندس علي جعفر</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #040712;
+      --bg-card: rgba(11, 18, 38, 0.76);
+      --border-glow: rgba(56, 189, 248, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: #f1f5f9;
+      font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      direction: ltr;
+    }
+
+    /* 3D WebGL Background Stage */
+    .bg-mesh {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 20%, rgba(168, 85, 247, 0.16), transparent 44%),
+        radial-gradient(circle at 50% 88%, rgba(16, 185, 129, 0.11), transparent 46%),
+        #040712;
+    }
+
+    #threeCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .bg-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 48%, rgba(4, 7, 18, 0.65) 100%);
+    }
+
+    /* 3D Glassmorphic Cards with Depth */
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glow);
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transform-style: preserve-3d;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 24px 52px rgba(14, 165, 233, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* True 3D Perspective Slide Deck Stage */
+    .deck-stage {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: calc(100dvh - 112px);
+      overflow: hidden;
+      perspective: 1800px;
+      transform-style: preserve-3d;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 1rem 1.5rem 1.25rem;
+      overflow-y: auto;
+      overflow-x: hidden;
+      opacity: 0;
+      visibility: hidden;
+      transform-origin: center center;
+      transform: translate3d(-95px, 0, -180px) rotateY(16deg) scale(0.92);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0.65s;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
+    }
+
+    .slide.from-right {
+      transform: translate3d(95px, 0, -180px) rotateY(-16deg) scale(0.92);
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translate3d(0, 0, 0) rotateY(0deg) scale(1);
+    }
+
+    .slide-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* 3D Staggered Entrance Animations */
+    .slide .anim-item {
+      opacity: 0;
+      transform: translate3d(0, 26px, -40px) rotateX(6deg);
+      transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .slide.active .anim-item {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) rotateX(0deg);
+    }
+    .slide.active .delay-1 { transition-delay: 0.07s; }
+    .slide.active .delay-2 { transition-delay: 0.15s; }
+    .slide.active .delay-3 { transition-delay: 0.23s; }
+    .slide.active .delay-4 { transition-delay: 0.31s; }
+    .slide.active .delay-5 { transition-delay: 0.39s; }
+
+    /* SVG & Motion Helpers */
+    @keyframes dashFlow { to { stroke-dashoffset: -56; } }
+    @keyframes dashFlowRev { to { stroke-dashoffset: 56; } }
+    .flow-line { stroke-dasharray: 8 8; animation: dashFlow 1.35s linear infinite; }
+    .flow-line-fast { stroke-dasharray: 7 7; animation: dashFlow 0.8s linear infinite; }
+    .flow-line-rev { stroke-dasharray: 8 8; animation: dashFlowRev 1.5s linear infinite; }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.90); opacity: 0.80; }
+      75% { transform: scale(1.28); opacity: 0; }
+      100% { transform: scale(1.28); opacity: 0; }
+    }
+    .pulse-ring {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: pulseRing 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .float-slow { animation: floatSlow 3.5s ease-in-out infinite; }
+
+    @keyframes blinkCursor { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    .cursor-blink { animation: blinkCursor 0.95s step-end infinite; }
+
+    @keyframes barWave {
+      0%, 100% { transform: scaleX(0.45); }
+      50% { transform: scaleX(0.96); }
+    }
+    .bar-wave { transform-origin: right center; animation: barWave 2.1s ease-in-out infinite; }
+
+    @keyframes glowBreath {
+      0%, 100% { box-shadow: 0 0 20px rgba(56, 189, 248, 0.32); }
+      50% { box-shadow: 0 0 38px rgba(168, 85, 247, 0.58); }
+    }
+    .glow-breath { animation: glowBreath 2.8s ease-in-out infinite; }
+
+    .text-gradient {
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 48%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .text-gradient-emerald {
+      background: linear-gradient(135deg, #34d399 0%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Interactive States */
+    .lab-step { cursor: pointer; transition: all 0.3s ease; }
+    .lab-step.done-step {
+      border-color: rgba(16, 185, 129, 0.7);
+      background: rgba(16, 185, 129, 0.14);
+    }
+    .lab-step.done-step .step-check {
+      background: #10b981;
+      border-color: #10b981;
+      color: #022c22;
+    }
+
+    .boot-stage { transition: all 0.35s ease; }
+    .boot-stage.active-boot {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.18);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.38);
+      transform: translateY(-3px);
+    }
+    .boot-stage.ready-boot {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.16);
+    }
+
+    .deck-table th { background: rgba(56, 189, 248, 0.15); color: #bae6fd; }
+    .deck-table tr { border-bottom: 1px solid rgba(148, 163, 184, 0.15); }
+    .deck-table tbody tr:hover { background: rgba(56, 189, 248, 0.07); }
+  </style>
+</head>
+<body class="select-none">
+  <!-- 3D WebGL Background Stage -->
+  <div class="bg-mesh"></div>
+  <canvas id="threeCanvas"></canvas>
+  <div class="bg-vignette"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="relative z-20 h-14 px-4 sm:px-6 flex items-center justify-between border-b border-sky-400/20 bg-slate-950/65 backdrop-blur-md">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-purple-600 flex items-center justify-center shadow-lg shadow-sky-500/30 shrink-0">
+        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+        </svg>
+      </div>
+      <div class="truncate flex items-center gap-2">
+        <span class="text-sm sm:text-base font-extrabold text-white">Git &amp; GitHub → Codespaces</span>
+        <span class="hidden sm:inline-block text-[10px] font-black px-2 py-0.5 rounded-md bg-purple-500/25 border border-purple-400/40 text-purple-200">3D LIVE</span>
+        <span id="headerSlideTitle" class="hidden lg:inline-block text-xs text-sky-300 bg-sky-500/12 border border-sky-400/25 px-2.5 py-0.5 rounded-full">الغلاف الرئيسي</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnToggle3D" type="button" title="تشغيل/إيقاف حركة 3D" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800/80 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-400/40 text-emerald-300 transition flex items-center gap-1.5">
+        <span id="dot3D" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="hidden sm:inline">3D حركة</span>
+      </button>
+      <button id="btnOverview" type="button" title="فهرس الشرائح (G)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800/80 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-400/40 text-slate-200 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span class="hidden sm:inline">الشرائح</span>
+      </button>
+      <button id="btnFullscreen" type="button" title="ملء الشاشة (F)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800/80 hover:bg-purple-500/20 border border-slate-700 hover:border-purple-400/40 text-slate-200 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <span class="hidden sm:inline">ملء الشاشة</span>
+      </button>
+      <div class="px-3 py-1 rounded-lg bg-sky-500/15 border border-sky-400/35 text-xs font-extrabold text-sky-300 tabular-nums">
+        <span id="slideCounter">1 / 8</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Progress Bar -->
+  <div class="relative z-20 w-full h-1 bg-slate-900/90">
+    <div id="progressBar" class="h-full bg-gradient-to-l from-emerald-400 via-sky-400 to-purple-500 transition-all duration-500" style="width: 12.5%;"></div>
+  </div>
+
+  <!-- Main 3D Slide Deck Stage -->
+  <main id="deckStage" class="deck-stage">
+
+    <!-- ==================== SLIDE 1: 3D COVER ==================== -->
+    <section class="slide active" data-title="الغلاف الرئيسي">
+      <div class="slide-inner">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-7 space-y-5 text-center lg:text-right">
+            <div class="anim-item delay-1 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-xs sm:text-sm font-bold backdrop-blur-md">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              عرض تفاعلي ثلاثي الأبعاد (3D) — مادة الحوسبة السحابية
+            </div>
+
+            <h1 class="anim-item delay-2 text-3xl sm:text-5xl font-black leading-tight text-white drop-shadow-lg">
+              مدخل إلى <span class="text-gradient">Git &amp; GitHub</span><br />
+              والتطوير السحابي عبر <span class="text-gradient-emerald">Codespaces</span>
+            </h1>
+
+            <p class="anim-item delay-3 text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+              من فهم أساسيات إدارة الإصدارات والتخزين السحابي، إلى تشغيل بيئة تطوير كاملة داخل المتصفح مع <strong class="text-emerald-300">تطبيق عملي مباشر (Live Lab)</strong> على <span class="font-mono-code text-sky-300 text-sm">github.com</span>.
+            </p>
+
+            <!-- Presenter & Course Credits -->
+            <div class="anim-item delay-4 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div class="tilt-card glass-card rounded-2xl p-3.5 border-r-4 border-r-sky-400 text-right">
+                <div class="text-[11px] text-sky-300 font-bold mb-0.5">إعداد وتقديم</div>
+                <div class="text-sm sm:text-base font-extrabold text-white">الباش مهندس علي جعفر</div>
+              </div>
+              <div class="tilt-card glass-card rounded-2xl p-3.5 border-r-4 border-r-purple-400 text-right">
+                <div class="text-[11px] text-purple-300 font-bold mb-0.5">المادة الدراسية</div>
+                <div class="text-sm sm:text-base font-extrabold text-white">الحوسبة السحابية</div>
+              </div>
+              <div class="tilt-card glass-card rounded-2xl p-3.5 border-r-4 border-r-emerald-400 text-right">
+                <div class="text-[11px] text-emerald-300 font-bold mb-0.5">إشراف الدكتورة</div>
+                <div class="text-sm sm:text-base font-extrabold text-white">د. رؤى البناء</div>
+              </div>
+            </div>
+
+            <div class="anim-item delay-5 pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+              <button id="btnStartDeck" type="button" class="glow-breath px-6 py-3 rounded-xl bg-gradient-to-l from-sky-500 via-indigo-500 to-purple-600 hover:from-sky-400 hover:to-purple-500 text-white font-extrabold text-sm sm:text-base transition transform hover:-translate-y-0.5 flex items-center gap-2">
+                <span>ابدأ العرض ثلاثي الأبعاد</span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+              </button>
+              <span class="text-xs text-slate-300 bg-slate-900/60 px-3 py-1.5 rounded-lg border border-slate-700/70">حرّك الماوس للتفاعل مع المشهد 3D</span>
+            </div>
+          </div>
+
+          <!-- Left Column: Open Window Framing the Live 3D Orbital Core + Floating Roadmap Badges -->
+          <div class="lg:col-span-5 anim-item delay-3 flex flex-col items-center justify-center">
+            <div class="relative w-full max-w-sm h-72 sm:h-80 flex items-center justify-center">
+              <!-- Transparent framing ring around the live 3D Three.js core -->
+              <div class="absolute inset-4 rounded-full border border-sky-400/20 pointer-events-none"></div>
+              <div class="absolute top-2 right-2 glass-card rounded-xl px-3 py-2 border-amber-400/40 text-center float-slow">
+                <div class="text-xs font-black text-amber-300">1. Git</div>
+                <div class="text-[10px] text-slate-300">إدارة الإصدارات</div>
+              </div>
+              <div class="absolute top-2 left-2 glass-card rounded-xl px-3 py-2 border-sky-400/40 text-center float-slow" style="animation-delay:-0.9s;">
+                <div class="text-xs font-black text-sky-300">2. GitHub</div>
+                <div class="text-[10px] text-slate-300">منصة سحابية SaaS</div>
+              </div>
+              <div class="absolute bottom-2 right-2 glass-card rounded-xl px-3 py-2 border-purple-400/40 text-center float-slow" style="animation-delay:-1.7s;">
+                <div class="text-xs font-black text-purple-300">3. Codespaces</div>
+                <div class="text-[10px] text-slate-300">تطوير في السحابة</div>
+              </div>
+              <div class="absolute bottom-2 left-2 glass-card rounded-xl px-3 py-2 border-emerald-400/40 text-center float-slow" style="animation-delay:-2.5s;">
+                <div class="text-xs font-black text-emerald-300">4. Live Lab</div>
+                <div class="text-[10px] text-slate-300">تطبيق حي github.com</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: INTRO TO GITHUB ==================== -->
+    <section class="slide" data-title="1. مقدمة: ما هو GitHub؟">
+      <div class="slide-inner space-y-5">
+        <div class="anim-item delay-1 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-extrabold text-sky-400">الجزء الأول — المقدمة</span>
+            <h2 class="text-2xl sm:text-4xl font-black text-white mt-0.5">ما هو <span class="text-gradient">GitHub</span>؟ ولماذا يعتمد عليه العالم؟</h2>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <span class="px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-xs font-bold text-sky-300">انطلق 2008</span>
+            <span class="px-3 py-1.5 rounded-xl bg-purple-500/15 border border-purple-400/30 text-xs font-bold text-purple-300">استحواذ Microsoft (2018) — 7.5 مليار $</span>
+            <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs font-bold text-emerald-300">خدمة سحابية SaaS</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div class="lg:col-span-5 flex flex-col justify-between gap-4 anim-item delay-2">
+            <div class="tilt-card glass-card rounded-2xl p-5 space-y-3">
+              <h3 class="text-lg font-extrabold text-sky-300">أكبر منصة سحابية لاستضافة الأكواد</h3>
+              <p class="text-sm text-slate-200 leading-relaxed">
+                يعمل GitHub كمنصة سحابية (<strong class="text-white">SaaS</strong>) تتيح للمبرمجين حفظ مشاريعهم في مستودعات (<span class="font-mono-code text-sky-300 text-xs">Repositories</span>) والتعاون عليها من أي جهاز عبر المتصفح.
+              </p>
+              <ul class="space-y-2 text-sm text-slate-200 pt-1">
+                <li class="flex items-start gap-2"><span class="text-emerald-400 font-bold">✓</span><span>يحفظ كل نسخة من الكود: <strong class="text-white">من عدّل؟ ماذا عدّل؟ ومتى؟</strong></span></li>
+                <li class="flex items-start gap-2"><span class="text-emerald-400 font-bold">✓</span><span>يمنع تضارب العمل عند اشتراك أكثر من مبرمج في نفس المشروع.</span></li>
+                <li class="flex items-start gap-2"><span class="text-emerald-400 font-bold">✓</span><span>مراجعة الكود عبر <strong class="text-purple-300">Pull Requests</strong> وتتبع الأخطاء عبر <strong class="text-amber-300">Issues</strong>.</span></li>
+              </ul>
+            </div>
+
+            <div class="tilt-card rounded-2xl p-4 bg-gradient-to-l from-sky-500/20 to-purple-500/20 border border-sky-400/45 backdrop-blur-md">
+              <div class="text-xs font-extrabold text-sky-300 mb-1">ببساطة شديدة</div>
+              <p class="text-sm sm:text-base font-extrabold text-white">
+                «GitHub = Google Drive للمبرمجين، لكنه مصمم خصيصاً لإدارة الأكواد والفرق!»
+              </p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 tilt-card glass-card rounded-2xl p-5 anim-item delay-3 flex flex-col justify-center">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm sm:text-base font-extrabold text-white">قبل GitHub (الفوضى) vs. مع GitHub (النظام السحابي)</h3>
+              <span class="text-xs text-emerald-300 font-bold">تدفق حي ●</span>
+            </div>
+
+            <svg viewBox="0 0 640 300" class="w-full h-auto">
+              <rect x="335" y="10" width="295" height="280" rx="18" fill="rgba(244,63,94,0.08)" stroke="rgba(244,63,94,0.4)" stroke-width="1.5"/>
+              <text x="482" y="38" text-anchor="middle" fill="#fda4af" font-size="14" font-weight="800">بدون GitHub (تضارب وضياع ❌)</text>
+
+              <path id="chaos1" d="M 385 110 Q 480 68 578 110" fill="none" stroke="#f43f5e" stroke-width="2" class="flow-line-rev"/>
+              <path id="chaos2" d="M 578 126 Q 530 185 482 222" fill="none" stroke="#fb7185" stroke-width="2" class="flow-line"/>
+              <path id="chaos3" d="M 385 126 Q 430 185 482 222" fill="none" stroke="#f43f5e" stroke-width="2" class="flow-line"/>
+              <circle r="4" fill="#fb7185"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#chaos1"/></animateMotion></circle>
+              <circle r="4" fill="#f43f5e"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#chaos2"/></animateMotion></circle>
+
+              <g transform="translate(385, 112)">
+                <circle r="24" fill="#1e1b2e" stroke="#f43f5e" stroke-width="2"/>
+                <text y="4" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">مبرمج 1</text>
+              </g>
+              <g transform="translate(578, 112)">
+                <circle r="24" fill="#1e1b2e" stroke="#f43f5e" stroke-width="2"/>
+                <text y="4" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">مبرمج 2</text>
+              </g>
+              <g transform="translate(482, 224)">
+                <rect x="-86" y="-24" width="172" height="48" rx="12" fill="#2a121b" stroke="#f43f5e" stroke-width="1.5"/>
+                <text y="-3" text-anchor="middle" fill="#fda4af" font-size="11" font-weight="800">واتساب / فلاش ميموري</text>
+                <text y="14" text-anchor="middle" fill="#fecdd3" font-size="10" class="font-mono-code">project_final_v3_NEW.zip</text>
+              </g>
+
+              <rect x="10" y="10" width="300" height="280" rx="18" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.45)" stroke-width="1.5"/>
+              <text x="160" y="38" text-anchor="middle" fill="#6ee7b7" font-size="14" font-weight="800">مع GitHub (مزامنة سحابية ✅)</text>
+
+              <path id="sync1" d="M 70 236 L 160 124" fill="none" stroke="#38bdf8" stroke-width="2.2" class="flow-line"/>
+              <path id="sync2" d="M 160 236 L 160 124" fill="none" stroke="#10b981" stroke-width="2.2" class="flow-line"/>
+              <path id="sync3" d="M 250 236 L 160 124" fill="none" stroke="#a855f7" stroke-width="2.2" class="flow-line"/>
+
+              <circle r="4.5" fill="#38bdf8"><animateMotion dur="1.7s" repeatCount="indefinite"><mpath href="#sync1"/></animateMotion></circle>
+              <circle r="4.5" fill="#34d399"><animateMotion dur="1.7s" repeatCount="indefinite" begin="0.5s"><mpath href="#sync2"/></animateMotion></circle>
+              <circle r="4.5" fill="#c084fc"><animateMotion dur="1.7s" repeatCount="indefinite" begin="1s"><mpath href="#sync3"/></animateMotion></circle>
+
+              <g transform="translate(160, 104)">
+                <circle r="38" fill="rgba(56,189,248,0.18)" class="pulse-ring"/>
+                <rect x="-70" y="-28" width="140" height="56" rx="14" fill="#0f172a" stroke="#38bdf8" stroke-width="2.2"/>
+                <text y="-4" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="900">GitHub Cloud</text>
+                <text y="14" text-anchor="middle" fill="#6ee7b7" font-size="10" class="font-mono-code">v1 → v2 → v3 ✓</text>
+              </g>
+
+              <g transform="translate(70, 240)">
+                <circle r="22" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+                <text y="4" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">مبرمج 1</text>
+              </g>
+              <g transform="translate(160, 240)">
+                <circle r="22" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+                <text y="4" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">مبرمج 2</text>
+              </g>
+              <g transform="translate(250, 240)">
+                <circle r="22" fill="#0f172a" stroke="#a855f7" stroke-width="2"/>
+                <text y="4" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">مبرمج 3</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: GIT VS GITHUB ==================== -->
+    <section class="slide" data-title="2. نظام Git والفرق بين Git و GitHub">
+      <div class="slide-inner space-y-5">
+        <div class="anim-item delay-1 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-extrabold text-amber-400">سؤال جوهري قبل التطبيق</span>
+            <h2 class="text-2xl sm:text-4xl font-black text-white mt-0.5">ما هو <span class="text-amber-400">Git</span>؟ وما الفرق بينه وبين <span class="text-sky-400">GitHub</span>؟</h2>
+          </div>
+          <button id="btnPlayGitCycle" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-l from-amber-500 to-sky-500 hover:from-amber-400 hover:to-sky-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-sky-500/25 transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span>تشغيل دورة Git → GitHub</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div class="lg:col-span-6 tilt-card glass-card rounded-2xl p-4 anim-item delay-2 flex flex-col justify-between">
+            <svg viewBox="0 0 480 240" class="w-full h-auto">
+              <path id="gitPushPath" d="M 145 170 C 145 110, 200 105, 225 82" fill="none" stroke="#38bdf8" stroke-width="2.5" class="flow-line"/>
+              <path id="gitPullPath" d="M 255 82 C 280 105, 335 110, 335 170" fill="none" stroke="#10b981" stroke-width="2.5" class="flow-line"/>
+
+              <circle r="5.5" fill="#38bdf8">
+                <animateMotion dur="2.1s" repeatCount="indefinite"><mpath href="#gitPushPath"/></animateMotion>
+              </circle>
+              <circle r="5.5" fill="#34d399">
+                <animateMotion dur="2.1s" repeatCount="indefinite" begin="1s"><mpath href="#gitPullPath"/></animateMotion>
+              </circle>
+
+              <g transform="translate(240, 52)">
+                <circle r="44" fill="rgba(56,189,248,0.16)" class="pulse-ring"/>
+                <rect x="-105" y="-34" width="210" height="68" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+                <text y="-6" text-anchor="middle" fill="#38bdf8" font-size="16" font-weight="900">GitHub (السحابة)</text>
+                <text y="16" text-anchor="middle" fill="#cbd5e1" font-size="11">مستودع سحابي أونلاين للتعاون</text>
+              </g>
+
+              <rect x="82" y="102" width="84" height="22" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
+              <text x="124" y="117" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-weight="800" class="font-mono-code">git push ↑</text>
+
+              <rect x="314" y="102" width="84" height="22" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1"/>
+              <text x="356" y="117" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-weight="800" class="font-mono-code">git pull ↓</text>
+
+              <g transform="translate(120, 196)">
+                <rect x="-95" y="-28" width="190" height="56" rx="14" fill="#1e1b18" stroke="#f59e0b" stroke-width="2.2"/>
+                <text y="-4" text-anchor="middle" fill="#fbbf24" font-size="14" font-weight="900">Git (جهازك المحلي)</text>
+                <text y="15" text-anchor="middle" fill="#fde68a" font-size="10" class="font-mono-code">add → commit (بدون نت)</text>
+              </g>
+
+              <g transform="translate(360, 196)">
+                <rect x="-95" y="-28" width="190" height="56" rx="14" fill="#0f231e" stroke="#10b981" stroke-width="2.2"/>
+                <text y="-4" text-anchor="middle" fill="#34d399" font-size="14" font-weight="900">جهاز زميلك / السحابة</text>
+                <text y="15" text-anchor="middle" fill="#a7f3d0" font-size="10">يستلم آخر تحديث فوراً</text>
+              </g>
+            </svg>
+
+            <div id="gitCycleLog" class="mt-2 font-mono-code text-xs bg-slate-950/90 border border-slate-800 rounded-xl p-3 text-sky-300">
+              $ اضغط «تشغيل دورة Git → GitHub» لمشاهدة كيف تنتقل التعديلات من جهازك إلى السحابة
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 tilt-card glass-card rounded-2xl overflow-hidden anim-item delay-3 flex flex-col justify-between">
+            <table class="w-full text-right text-xs sm:text-sm deck-table">
+              <thead>
+                <tr>
+                  <th class="p-3.5 font-extrabold">المقارنة</th>
+                  <th class="p-3.5 font-extrabold text-amber-300">Git</th>
+                  <th class="p-3.5 font-extrabold text-sky-300">GitHub</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-200">
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-300">النوع</td>
+                  <td class="p-3.5">نظام محلي لإدارة الإصدارات</td>
+                  <td class="p-3.5">منصة سحابية للاستضافة والتعاون</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-300">الوظيفة</td>
+                  <td class="p-3.5">تتبع التغييرات وحفظ السجل</td>
+                  <td class="p-3.5">مشاركة المشاريع وإدارتها أونلاين</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-300">الإنترنت</td>
+                  <td class="p-3.5 text-emerald-300 font-bold">يعمل بدون إنترنت</td>
+                  <td class="p-3.5 text-sky-300 font-bold">يتطلب اتصالاً بالإنترنت</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-bold text-slate-300">الملكية</td>
+                  <td class="p-3.5">مفتوح المصدر (Open Source)</td>
+                  <td class="p-3.5">مملوك لشركة Microsoft</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="p-3.5 bg-slate-900/75 border-t border-slate-800 text-xs text-slate-200">
+              <strong class="text-amber-300">خلاصة سريعة:</strong> Git هو <strong class="text-white">الأداة</strong> التي تسجل تاريخ الكود، وGitHub هو <strong class="text-white">المنصة السحابية</strong> التي تجمع المبرمجين حول هذا الكود.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: CLOUD COMPUTING BRIDGE ==================== -->
+    <section class="slide" data-title="3. علاقة GitHub بالحوسبة السحابية">
+      <div class="slide-inner space-y-5">
+        <div class="anim-item delay-1 text-center">
+          <span class="inline-block px-3.5 py-1 rounded-full bg-purple-500/15 border border-purple-400/35 text-purple-300 text-xs font-extrabold mb-2">الجسر نحو التطوير السحابي</span>
+          <h2 class="text-2xl sm:text-4xl font-black text-white">كيف يرتبط <span class="text-gradient">GitHub</span> بالحوسبة السحابية؟</h2>
+          <p class="text-sm text-slate-200 mt-1">لا يكتفي GitHub بحفظ الملفات في السحابة، بل ينقل <strong class="text-purple-300">بيئة التطوير والتشغيل</strong> بالكامل إلى السحابة</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 anim-item delay-2">
+          <div class="tilt-card glass-card rounded-2xl p-5 border-t-4 border-t-sky-400 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-300 font-black flex items-center justify-center text-lg">1</span>
+                <span class="font-mono-code text-xs px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300">SaaS</span>
+              </div>
+              <h3 class="text-lg font-extrabold text-white mb-2">التخزين السحابي للكود</h3>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                GitHub نفسه يعمل كخدمة سحابية (SaaS) على خوادم Microsoft Azure؛ تدخل من أي متصفح وتصل لكل مشاريعك فوراً.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-800 text-xs text-sky-300 font-bold">النتيجة: وصول عالمي ومزامنة فورية</div>
+          </div>
+
+          <div class="tilt-card glass-card glow-breath rounded-2xl p-5 border-2 border-purple-400 bg-purple-950/35 flex flex-col justify-between transform md:-translate-y-2">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="w-10 h-10 rounded-xl bg-purple-500/30 text-purple-200 font-black flex items-center justify-center text-lg">2</span>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-extrabold">محور مختبرنا اليوم ★</span>
+              </div>
+              <h3 class="text-xl font-black text-white mb-2">GitHub Codespaces</h3>
+              <p class="text-xs sm:text-sm text-slate-100 leading-relaxed">
+                بدلاً من تجهيز جهازك الشخصي وتثبيت اللغات والمكتبات، يمنحك GitHub <strong class="text-purple-300">جهاز تطوير كامل في السحابة</strong> يفتح داخل المتصفح خلال ثوانٍ!
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-purple-400/35 text-xs text-purple-200 font-extrabold">النتيجة: برمجة وتشغيل على خوادم السحابة</div>
+          </div>
+
+          <div class="tilt-card glass-card rounded-2xl p-5 border-t-4 border-t-emerald-400 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center text-lg">3</span>
+                <span class="font-mono-code text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300">CI / CD</span>
+              </div>
+              <h3 class="text-lg font-extrabold text-white mb-2">الأتمتة والنشر السحابي</h3>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                عبر <strong class="text-emerald-300">GitHub Actions</strong>، يتم فحص الكود واختباره ونشره تلقائياً على مزودي السحابة مثل <strong class="text-white">AWS و Azure و Google Cloud</strong>.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-800 text-xs text-emerald-300 font-bold">النتيجة: نشر تلقائي بدون تدخل يدوي</div>
+          </div>
+        </div>
+
+        <div class="anim-item delay-3 glass-card rounded-2xl p-3.5 flex flex-wrap items-center justify-center gap-3 text-xs sm:text-sm font-extrabold">
+          <span class="px-3 py-1 rounded-lg bg-sky-500/15 text-sky-300">كود محفوظ في السحابة</span>
+          <span class="text-slate-400">←</span>
+          <span class="px-3 py-1 rounded-lg bg-purple-500/25 border border-purple-400/45 text-purple-200">تطوير وتشغيل في Codespaces</span>
+          <span class="text-slate-400">←</span>
+          <span class="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-300">نشر آلي على السحابة</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: CODESPACES DEEP DIVE ==================== -->
+    <section class="slide" data-title="4. كيف يعمل GitHub Codespaces؟">
+      <div class="slide-inner space-y-5">
+        <div class="anim-item delay-1 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-extrabold text-purple-400">الجزء الثاني — التطوير السحابي</span>
+            <h2 class="text-2xl sm:text-4xl font-black text-white mt-0.5">كيف يعمل <span class="text-gradient">GitHub Codespaces</span> من الداخل؟</h2>
+          </div>
+          <button id="btnBootCodespace" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-l from-purple-500 to-sky-500 hover:from-purple-400 hover:to-sky-400 text-white font-black text-xs sm:text-sm shadow-lg shadow-purple-500/30 transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <span>محاكاة تشغيل Codespace</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div class="lg:col-span-8 tilt-card glass-card rounded-2xl p-4 anim-item delay-2 flex flex-col justify-between">
+            <svg viewBox="0 0 680 250" class="w-full h-auto">
+              <path id="csTunnel1" d="M 480 120 L 290 120" fill="none" stroke="#38bdf8" stroke-width="3" class="flow-line-fast"/>
+              <path id="csTunnel2" d="M 290 142 L 480 142" fill="none" stroke="#a855f7" stroke-width="3" class="flow-line-fast"/>
+
+              <circle r="5" fill="#38bdf8"><animateMotion dur="1.3s" repeatCount="indefinite"><mpath href="#csTunnel1"/></animateMotion></circle>
+              <circle r="5" fill="#c084fc"><animateMotion dur="1.3s" repeatCount="indefinite" begin="0.6s"><mpath href="#csTunnel2"/></animateMotion></circle>
+
+              <rect x="315" y="92" width="140" height="22" rx="8" fill="#0b1329" stroke="#38bdf8" stroke-width="1"/>
+              <text x="385" y="107" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="800">اتصال سحابي مشفّر HTTPS</text>
+
+              <g transform="translate(575, 128)">
+                <rect x="-92" y="-76" width="184" height="152" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+                <text y="-46" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="900">جهازك الشخصي</text>
+                <text y="-26" text-anchor="middle" fill="#94a3b8" font-size="10.5">(حتى لو بمواصفات ضعيفة)</text>
+                <rect x="-72" y="-10" width="144" height="44" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+                <text y="9" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">المتصفح فقط</text>
+                <text y="25" text-anchor="middle" fill="#34d399" font-size="9.5" class="font-mono-code">Chrome / Edge</text>
+                <text y="56" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-weight="800">الاستهلاك المحلي: خفيف جداً</text>
+              </g>
+
+              <g transform="translate(150, 128)">
+                <rect x="-136" y="-106" width="272" height="212" rx="22" fill="rgba(168,85,247,0.12)" stroke="#a855f7" stroke-width="2.5"/>
+                <text y="-78" text-anchor="middle" fill="#e9d5ff" font-size="14" font-weight="900">خادم GitHub السحابي (Cloud VM)</text>
+                <text y="-58" text-anchor="middle" fill="#c084fc" font-size="10" class="font-mono-code">Docker Container · Linux Ubuntu</text>
+
+                <rect x="-118" y="-42" width="112" height="54" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+                <text x="-62" y="-19" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="800">VS Code Web</text>
+                <text x="-62" y="-2" text-anchor="middle" fill="#cbd5e1" font-size="9.5">محرر كود كامل</text>
+
+                <rect x="6" y="-42" width="112" height="54" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.5"/>
+                <text x="62" y="-19" text-anchor="middle" fill="#34d399" font-size="11" font-weight="800">SDKs &amp; Tools</text>
+                <text x="62" y="-2" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Python · Node · Git</text>
+
+                <rect x="-118" y="24" width="236" height="62" rx="12" fill="#050914" stroke="#6366f1" stroke-width="1.5"/>
+                <text x="0" y="47" text-anchor="middle" fill="#a5b4fc" font-size="11" font-weight="800">المعالجة والتشغيل الكامل هنا!</text>
+                <text x="0" y="68" text-anchor="middle" fill="#34d399" font-size="10" class="font-mono-code">2–32 Cores CPU · SSD · Port Forwarding</text>
+              </g>
+            </svg>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3">
+              <div id="boot0" class="boot-stage glass-card rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-extrabold text-white">1. طلب البيئة</div>
+                <div class="text-[10px] text-slate-400">Create Codespace</div>
+              </div>
+              <div id="boot1" class="boot-stage glass-card rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-extrabold text-white">2. تجهيز السيرفر</div>
+                <div class="text-[10px] text-slate-400">Cloud VM + Docker</div>
+              </div>
+              <div id="boot2" class="boot-stage glass-card rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-extrabold text-white">3. نسخ المستودع</div>
+                <div class="text-[10px] text-slate-400">Auto Git Clone</div>
+              </div>
+              <div id="boot3" class="boot-stage glass-card rounded-xl p-2.5 text-center">
+                <div class="text-[11px] font-extrabold text-white">4. جاهز للبرمجة</div>
+                <div class="text-[10px] text-emerald-300">VS Code Live ✓</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 tilt-card glass-card rounded-2xl p-4 anim-item delay-3 flex flex-col justify-between border-t-4 border-t-purple-400">
+            <div>
+              <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-800">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                </div>
+                <span id="csStatusBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">جاهز للمحاكاة</span>
+              </div>
+
+              <div class="font-mono-code text-xs bg-slate-950/90 rounded-xl p-3 border border-slate-800 text-slate-200 space-y-1.5 min-h-[120px]">
+                <div class="text-slate-500"># app.py — داخل Codespaces</div>
+                <div><span class="text-purple-400">print</span>(<span class="text-emerald-300">"Hello from Cloud!"</span>)</div>
+                <div id="csConsoleLine" class="text-sky-300 pt-2 text-[11px]">&gt; اضغط «محاكاة تشغيل Codespace» لترى الإقلاع السحابي<span class="cursor-blink text-white">▋</span></div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 mt-4 text-xs">
+              <div>
+                <div class="flex justify-between text-slate-300 mb-1"><span>قوة الخادم السحابي</span><span class="text-purple-300 font-bold">عالية (Cloud VM)</span></div>
+                <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-gradient-to-l from-purple-400 to-sky-400 bar-wave"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-slate-300 mb-1"><span>الضغط على جهاز الطالب</span><span class="text-emerald-300 font-bold">شبه معدوم (~5%)</span></div>
+                <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full w-[12%] bg-emerald-400"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: LOCAL VS CODESPACES RACE ==================== -->
+    <section class="slide" data-title="5. التطوير المحلي vs. Codespaces">
+      <div class="slide-inner space-y-5">
+        <div class="anim-item delay-1 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-extrabold text-emerald-400">لماذا Codespaces نقلة نوعية؟</span>
+            <h2 class="text-2xl sm:text-4xl font-black text-white mt-0.5">التجهيز التقليدي المحلي vs. <span class="text-gradient-emerald">Codespaces السحابي</span></h2>
+          </div>
+          <button id="btnStartRace" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-l from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition flex items-center gap-2">
+            <span>ابدأ سباق التجهيز</span>
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+        </div>
+
+        <div class="tilt-card glass-card rounded-2xl p-5 space-y-5 anim-item delay-2">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs sm:text-sm">
+              <span class="font-extrabold text-rose-300">الطريقة التقليدية (تثبيت محلي على جهازك)</span>
+              <span id="raceLocalStatus" class="font-bold text-slate-300">ساعات من التثبيت وضبط الإعدادات...</span>
+            </div>
+            <div class="w-full h-4 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+              <div id="raceLocalBar" class="h-full bg-gradient-to-l from-rose-500 to-amber-500 transition-all duration-700" style="width: 12%;"></div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs sm:text-sm">
+              <span class="font-extrabold text-emerald-300">GitHub Codespaces (بيئة سحابية جاهزة بضغطة زر)</span>
+              <span id="raceCloudStatus" class="font-bold text-slate-300">ثوانٍ معدودة وتبدأ البرمجة فوراً!</span>
+            </div>
+            <div class="w-full h-4 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+              <div id="raceCloudBar" class="h-full bg-gradient-to-l from-emerald-400 via-sky-400 to-purple-500 transition-all duration-700" style="width: 12%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 anim-item delay-3">
+          <div class="tilt-card glass-card rounded-2xl p-4 border-t-4 border-t-sky-400">
+            <div class="text-sm font-extrabold text-sky-300 mb-1">لا حاجة لجهاز قوي</div>
+            <p class="text-xs text-slate-200 leading-relaxed">يمكنك تشغيل مشاريع ضخمة من لابتوب ضعيف أو جهاز معمل الجامعة عبر المتصفح فقط.</p>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-4 border-t-4 border-t-purple-400">
+            <div class="text-sm font-extrabold text-purple-300 mb-1">بيئة موحّدة للفريق</div>
+            <p class="text-xs text-slate-200 leading-relaxed">وداعاً لمشكلة «الكود يعمل على جهازي ولا يعمل عندك!»؛ كل الفريق يستخدم نفس الحاوية.</p>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-4 border-t-4 border-t-emerald-400">
+            <div class="text-sm font-extrabold text-emerald-300 mb-1">العمل من أي مكان</div>
+            <p class="text-xs text-slate-200 leading-relaxed">تغلق جهازك وتكمل من جهاز آخر بنفس التبويبات والملفات المفتوحة دون فقدان شيء.</p>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-4 border-t-4 border-t-amber-400">
+            <div class="text-sm font-extrabold text-amber-300 mb-1">معاينة مباشرة (Ports)</div>
+            <p class="text-xs text-slate-200 leading-relaxed">يمكنك تشغيل موقعك أو تطبيقك داخل السحابة ومشاركته برابط مباشر عبر Port Forwarding.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: LIVE LAB ON GITHUB.COM ==================== -->
+    <section class="slide" data-title="6. المختبر العملي المباشر (Live Lab)">
+      <div class="slide-inner space-y-5">
+        <div class="anim-item delay-1 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-400">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+              الجزء الثالث — التطبيق العملي الحي
+            </span>
+            <h2 class="text-2xl sm:text-4xl font-black text-white mt-0.5">المختبر العملي على <span class="text-gradient-emerald font-mono-code">github.com</span></h2>
+          </div>
+
+          <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="glow-breath px-5 py-2.5 rounded-xl bg-gradient-to-l from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-slate-950 font-black text-xs sm:text-sm transition flex items-center gap-2">
+            <span>فتح github.com للتطبيق الحي</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
+          </a>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 anim-item delay-2 space-y-3">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-slate-200 font-bold">خطوات التطبيق العملي (انقر على كل خطوة لإنجازها أثناء الشرح):</span>
+            <span id="labProgressText" class="text-emerald-300 font-extrabold">0 / 5 مكتمل</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden mb-3">
+            <div id="labProgressBar" class="h-full bg-gradient-to-l from-emerald-400 to-sky-400 transition-all duration-400" style="width: 0%;"></div>
+          </div>
+
+          <div id="labStepsList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="lab-step glass-card rounded-xl p-3.5 flex items-start gap-3" data-lab="0">
+              <div class="step-check w-6 h-6 rounded-lg border-2 border-sky-400/60 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">1</div>
+              <div>
+                <div class="text-sm font-extrabold text-white">إنشاء مستودع جديد (New Repository)</div>
+                <div class="text-xs text-slate-300 mt-0.5">الدخول إلى <span class="font-mono-code text-sky-300">github.com</span> ← إنشاء مستودع مع تفعيل <span class="font-mono-code text-emerald-300">README.md</span>.</div>
+              </div>
+            </div>
+
+            <div class="lab-step glass-card rounded-xl p-3.5 flex items-start gap-3" data-lab="1">
+              <div class="step-check w-6 h-6 rounded-lg border-2 border-sky-400/60 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">2</div>
+              <div>
+                <div class="text-sm font-extrabold text-white">تشغيل GitHub Codespaces</div>
+                <div class="text-xs text-slate-300 mt-0.5">الضغط على زر <span class="font-mono-code text-emerald-300">&lt;&gt; Code</span> ← تبويب <span class="font-mono-code text-purple-300">Codespaces</span> ← <span class="font-mono-code text-sky-300">Create codespace on main</span>.</div>
+              </div>
+            </div>
+
+            <div class="lab-step glass-card rounded-xl p-3.5 flex items-start gap-3" data-lab="2">
+              <div class="step-check w-6 h-6 rounded-lg border-2 border-sky-400/60 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">3</div>
+              <div>
+                <div class="text-sm font-extrabold text-white">كتابة كود داخل VS Code السحابي</div>
+                <div class="text-xs text-slate-300 mt-0.5">إنشاء ملف مشروع بسيط (<span class="font-mono-code text-amber-300">index.html</span> أو <span class="font-mono-code text-amber-300">app.py</span>) مباشرة من المتصفح.</div>
+              </div>
+            </div>
+
+            <div class="lab-step glass-card rounded-xl p-3.5 flex items-start gap-3" data-lab="3">
+              <div class="step-check w-6 h-6 rounded-lg border-2 border-sky-400/60 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">4</div>
+              <div>
+                <div class="text-sm font-extrabold text-white">التشغيل والمعاينة من السحابة</div>
+                <div class="text-xs text-slate-300 mt-0.5">تشغيل الكود في الطرفية السحابية (<span class="font-mono-code text-sky-300">Terminal</span>) ومشاهدة النتيجة فوراً عبر السحابة.</div>
+              </div>
+            </div>
+
+            <div class="lab-step glass-card rounded-xl p-3.5 flex items-start gap-3 md:col-span-2" data-lab="4">
+              <div class="step-check w-6 h-6 rounded-lg border-2 border-sky-400/60 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">5</div>
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+                <div>
+                  <div class="text-sm font-extrabold text-white">حفظ التعديلات ورفعها إلى GitHub (Commit &amp; Push)</div>
+                  <div class="text-xs text-slate-300 mt-0.5">تطبيق أوامر Git الحقيقية ومشاهدة التحديث يظهر مباشرة في المستودع!</div>
+                </div>
+                <div class="font-mono-code text-[11px] bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-700 text-emerald-300 shrink-0">
+                  git add . &amp;&amp; git commit -m "Lab" &amp;&amp; git push
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: SUMMARY & CLOSING ==================== -->
+    <section class="slide" data-title="7. الخلاصة والختام">
+      <div class="slide-inner space-y-5">
+        <div class="anim-item delay-1 text-center">
+          <span class="text-xs font-extrabold text-sky-400">ختام العرض والتطبيق</span>
+          <h2 class="text-2xl sm:text-4xl font-black text-white mt-0.5">الخلاصة في جملة واحدة</h2>
+        </div>
+
+        <div class="tilt-card anim-item delay-2 rounded-3xl p-6 sm:p-8 bg-gradient-to-l from-sky-500/20 via-purple-500/20 to-emerald-500/20 border border-sky-400/45 text-center shadow-2xl backdrop-blur-md">
+          <p class="text-lg sm:text-2xl font-black text-white leading-relaxed">
+            «<span class="text-amber-300">Git</span> يدير إصدارات كودك، و<span class="text-sky-300">GitHub</span> يجمع فريقك في السحابة،<br class="hidden sm:inline" />
+            و<span class="text-emerald-300">Codespaces</span> ينقل جهاز التطوير بالكامل إلى متصفحك!»
+          </p>
+        </div>
+
+        <div class="anim-item delay-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          <div class="tilt-card glass-card rounded-2xl p-3.5">
+            <div class="text-sm font-black text-amber-300">Git</div>
+            <div class="text-xs text-slate-200 mt-1">تتبع التغييرات محلياً</div>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-3.5">
+            <div class="text-sm font-black text-sky-300">GitHub SaaS</div>
+            <div class="text-xs text-slate-200 mt-1">استضافة وتعاون سحابي</div>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-3.5">
+            <div class="text-sm font-black text-purple-300">Codespaces</div>
+            <div class="text-xs text-slate-200 mt-1">بيئة VS Code سحابية</div>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-3.5">
+            <div class="text-sm font-black text-emerald-300">Live Lab</div>
+            <div class="text-xs text-slate-200 mt-1">تطبيق عملي على github.com</div>
+          </div>
+        </div>
+
+        <div class="anim-item delay-4 glass-card rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-r-4 border-r-emerald-400">
+          <div class="text-center sm:text-right">
+            <div class="text-xl sm:text-2xl font-black text-gradient">شكراً لحسن استماعكم وتفاعلكم</div>
+            <div class="text-xs sm:text-sm text-slate-200 mt-1">
+              إعداد: <strong class="text-white">الباش مهندس علي جعفر</strong> &nbsp;|&nbsp; المادة: <strong class="text-sky-300">الحوسبة السحابية</strong> &nbsp;|&nbsp; إشراف: <strong class="text-emerald-300">الدكتورة رؤى البناء</strong>
+            </div>
+          </div>
+          <button id="btnRestartDeck" type="button" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-sky-500/20 border border-sky-400/35 text-sky-300 font-extrabold text-xs sm:text-sm transition shrink-0">
+            إعادة العرض ↺
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Control Bar -->
+  <footer class="relative z-20 h-14 px-4 sm:px-6 flex items-center justify-between border-t border-sky-400/20 bg-slate-950/75 backdrop-blur-md">
+    <div class="hidden md:flex items-center gap-2 text-xs text-slate-400">
+      <span class="font-bold text-slate-200">الباش مهندس علي جعفر</span>
+      <span>•</span>
+      <span>الحوسبة السحابية</span>
+      <span>•</span>
+      <span class="text-emerald-300">د. رؤى البناء</span>
+    </div>
+
+    <div id="dotsContainer" class="flex items-center gap-1.5 py-1"></div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnPrev" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed border border-slate-700 text-white text-xs sm:text-sm font-bold transition flex items-center gap-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        <span>السابق</span>
+      </button>
+      <button id="btnNext" type="button" class="px-4 py-1.5 rounded-xl bg-gradient-to-l from-sky-500 to-purple-600 hover:from-sky-400 hover:to-purple-500 disabled:opacity-35 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-extrabold shadow-md shadow-sky-500/25 transition flex items-center gap-1">
+        <span>التالي</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Slide Overview Modal -->
+  <div id="overviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div class="glass-card rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden border-sky-400/35">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-lg font-black text-white">فهرس الشرائح (8 شرائح)</h3>
+        <button id="btnCloseOverview" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-500/25 text-slate-300 hover:text-rose-300 flex items-center justify-center font-bold transition">✕</button>
+      </div>
+      <div id="overviewGrid" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // ========== 3D THREE.JS INTERACTIVE CLOUD STAGE ==========
+      let is3DRunning = true;
+      let threeBoost = 1.0;
+      let targetSceneState = {
+        camX: -2.4, camY: 0.4, camZ: 10.5,
+        coreX: -4.2, coreY: 0.1, coreScale: 1.15,
+        ringColor: 0x38bdf8, coreColor: 0xa855f7,
+        cubeMode: 0, portalMode: 0
+      };
+
+      const slide3DPresets = [
+        // 0: Cover — 3D Orbital Core framed cleanly on the left side
+        { camX: 0, camY: 0.2, camZ: 10.5, coreX: -3.9, coreY: 0.1, coreScale: 1.18, ringColor: 0x38bdf8, coreColor: 0xa855f7, cubeMode: 0, portalMode: 0 },
+        // 1: Intro GitHub — SaaS Hub drifting gently in depth
+        { camX: 0.8, camY: 0.5, camZ: 13.5, coreX: 0, coreY: 0, coreScale: 0.95, ringColor: 0x38bdf8, coreColor: 0x0ea5e9, cubeMode: 0.2, portalMode: 0 },
+        // 2: Git vs GitHub — Golden-to-Cyan vertical energy
+        { camX: -0.6, camY: -0.4, camZ: 13.0, coreX: 0, coreY: 0.4, coreScale: 0.9, ringColor: 0xf59e0b, coreColor: 0x38bdf8, cubeMode: 0.3, portalMode: 0 },
+        // 3: Cloud Bridge — Violet spotlight core
+        { camX: 0, camY: 0.8, camZ: 12.2, coreX: 0, coreY: -0.2, coreScale: 1.1, ringColor: 0xa855f7, coreColor: 0x10b981, cubeMode: 0.5, portalMode: 0 },
+        // 4: Codespaces Architecture — Rotating 3D Cloud Container Cube emphasized
+        { camX: 0.5, camY: 0.3, camZ: 11.4, coreX: 0, coreY: 0, coreScale: 1.05, ringColor: 0xa855f7, coreColor: 0x38bdf8, cubeMode: 1.0, portalMode: 0 },
+        // 5: Speed Race — High-energy warp feel
+        { camX: 0, camY: 0, camZ: 9.8, coreX: 0, coreY: 0, coreScale: 0.85, ringColor: 0x10b981, coreColor: 0x38bdf8, cubeMode: 0.8, portalMode: 0.4 },
+        // 6: Live Lab — Glowing Emerald 3D Portal Ring
+        { camX: 0, camY: 0.2, camZ: 11.2, coreX: 0, coreY: 0, coreScale: 1.0, ringColor: 0x10b981, coreColor: 0x34d399, cubeMode: 0.2, portalMode: 1.0 },
+        // 7: Summary — Grand Constellation Pullback
+        { camX: 0, camY: 0.6, camZ: 13.8, coreX: 0, coreY: 0, coreScale: 1.12, ringColor: 0x38bdf8, coreColor: 0xc084fc, cubeMode: 0.5, portalMode: 0.5 }
+      ];
+
+      let mouseNX = 0, mouseNY = 0;
+      window.addEventListener('mousemove', (e) => {
+        mouseNX = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseNY = -(e.clientY / window.innerHeight) * 2 + 1;
+      });
+
+      function initThreeScene() {
+        if (typeof THREE === 'undefined') return;
+        const canvas = document.getElementById('threeCanvas');
+        let renderer;
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+        } catch (err) {
+          return;
+        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 120);
+        camera.position.set(0, 0.2, 10.5);
+
+        // Lighting
+        const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+        scene.add(ambient);
+        const lightCyan = new THREE.PointLight(0x38bdf8, 2.4, 38);
+        lightCyan.position.set(7, 6, 8);
+        scene.add(lightCyan);
+        const lightViolet = new THREE.PointLight(0xa855f7, 2.2, 38);
+        lightViolet.position.set(-7, -5, 7);
+        scene.add(lightViolet);
+        const lightEmerald = new THREE.PointLight(0x10b981, 1.5, 30);
+        lightEmerald.position.set(0, 8, -5);
+        scene.add(lightEmerald);
+
+        // Main Hero 3D Group
+        const heroGroup = new THREE.Group();
+        heroGroup.position.set(-3.9, 0.1, 0);
+        scene.add(heroGroup);
+
+        // 1. Inner Glowing Cloud Core (Icosahedron solid + wireframe cage)
+        const coreMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.42,
+          roughness: 0.25,
+          metalness: 0.75,
+          flatShading: true
+        });
+        const coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.32, 1), coreMat);
+        heroGroup.add(coreMesh);
+
+        const cageMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.55
+        });
+        const cageMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.62, 1), cageMat);
+        heroGroup.add(cageMesh);
+
+        // 2. Codespaces 3D Docker-Style Container Cube (scales up on Slide 5)
+        const containerMat = new THREE.MeshBasicMaterial({
+          color: 0xa855f7,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.35
+        });
+        const containerCube = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 2.6, 2, 2, 2), containerMat);
+        containerCube.scale.set(0.01, 0.01, 0.01);
+        heroGroup.add(containerCube);
+
+        // 3. Live Lab 3D Torus Knot Portal (scales up on Slide 7)
+        const portalMat = new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          emissive: 0x10b981,
+          emissiveIntensity: 0.5,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.55
+        });
+        const portalMesh = new THREE.Mesh(new THREE.TorusKnotGeometry(1.75, 0.28, 72, 12), portalMat);
+        portalMesh.scale.set(0.01, 0.01, 0.01);
+        heroGroup.add(portalMesh);
+
+        // 4. Three Tilted 3D Orbital Rings
+        const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 });
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.025, 12, 90), ringMat1);
+        ring1.rotation.x = Math.PI / 2.6;
+        heroGroup.add(ring1);
+
+        const ringMat2 = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.38 });
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.022, 12, 90), ringMat2);
+        ring2.rotation.y = Math.PI / 3;
+        ring2.rotation.x = Math.PI / 4;
+        heroGroup.add(ring2);
+
+        const ringMat3 = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.30 });
+        const ring3 = new THREE.Mesh(new THREE.TorusGeometry(3.35, 0.018, 12, 90), ringMat3);
+        ring3.rotation.x = -Math.PI / 3;
+        ring3.rotation.y = Math.PI / 5;
+        heroGroup.add(ring3);
+
+        // 5. Orbiting 3D Satellite Nodes (Git, GitHub, Codespaces, Cloud)
+        const satGroup = new THREE.Group();
+        heroGroup.add(satGroup);
+        const satColors = [0xf59e0b, 0x38bdf8, 0xa855f7, 0x10b981];
+        const satellites = satColors.map((col, idx) => {
+          const mat = new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: col,
+            emissiveIntensity: 0.65,
+            roughness: 0.2,
+            metalness: 0.6
+          });
+          const geo = idx % 2 === 0 ? new THREE.OctahedronGeometry(0.24, 0) : new THREE.BoxGeometry(0.32, 0.32, 0.32);
+          const mesh = new THREE.Mesh(geo, mat);
+          satGroup.add(mesh);
+          return { mesh, angle: (idx * Math.PI) / 2, radius: 2.35 + (idx % 2) * 0.52, speed: 0.55 + idx * 0.12 };
+        });
+
+        // 6. Deep 3D Starfield / Cloud Data Particle Field
+        const starCount = 460;
+        const starPos = new Float32Array(starCount * 3);
+        const starCols = new Float32Array(starCount * 3);
+        const palette = [new THREE.Color(0x38bdf8), new THREE.Color(0xa855f7), new THREE.Color(0x10b981), new THREE.Color(0x818cf8)];
+
+        for (let i = 0; i < starCount; i++) {
+          starPos[i * 3] = (Math.random() - 0.5) * 42;
+          starPos[i * 3 + 1] = (Math.random() - 0.5) * 26;
+          starPos[i * 3 + 2] = (Math.random() - 0.5) * 32 - 4;
+          const c = palette[i % palette.length];
+          starCols[i * 3] = c.r;
+          starCols[i * 3 + 1] = c.g;
+          starCols[i * 3 + 2] = c.b;
+        }
+
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        starGeo.setAttribute('color', new THREE.BufferAttribute(starCols, 3));
+        const starMat = new THREE.PointsMaterial({
+          size: 0.12,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.78
+        });
+        const starField = new THREE.Points(starGeo, starMat);
+        scene.add(starField);
+
+        const tmpRingColor = new THREE.Color();
+        const tmpCoreColor = new THREE.Color();
+        let clockTime = 0;
+        let lastTime = performance.now();
+
+        function animate3D(now) {
+          requestAnimationFrame(animate3D);
+          const dt = Math.min(0.05, (now - lastTime) / 1000);
+          lastTime = now;
+
+          if (is3DRunning) {
+            clockTime += dt * threeBoost;
+            threeBoost += (1.0 - threeBoost) * 0.03;
+
+            coreMesh.rotation.y += dt * 0.45 * threeBoost;
+            coreMesh.rotation.x += dt * 0.22 * threeBoost;
+            cageMesh.rotation.y -= dt * 0.30 * threeBoost;
+            cageMesh.rotation.z += dt * 0.18 * threeBoost;
+
+            containerCube.rotation.x += dt * 0.38 * threeBoost;
+            containerCube.rotation.y += dt * 0.48 * threeBoost;
+
+            portalMesh.rotation.z += dt * 0.55 * threeBoost;
+            portalMesh.rotation.y += dt * 0.28 * threeBoost;
+
+            ring1.rotation.z += dt * 0.32 * threeBoost;
+            ring2.rotation.z -= dt * 0.26 * threeBoost;
+            ring3.rotation.x += dt * 0.22 * threeBoost;
+
+            satellites.forEach((s, idx) => {
+              const a = clockTime * s.speed + s.angle;
+              s.mesh.position.set(
+                Math.cos(a) * s.radius,
+                Math.sin(a * 1.3) * 1.15,
+                Math.sin(a) * s.radius
+              );
+              s.mesh.rotation.x += dt * 1.4;
+              s.mesh.rotation.y += dt * 1.2;
+            });
+
+            starField.rotation.y += dt * 0.035 * threeBoost;
+            starField.rotation.x += dt * 0.012;
+          }
+
+          // Smoothly interpolate 3D scene to active slide preset + subtle mouse parallax
+          const responsiveCoreX = window.innerWidth < 1024 ? 0 : targetSceneState.coreX;
+          heroGroup.position.x += (responsiveCoreX - heroGroup.position.x) * 0.06;
+          heroGroup.position.y += (targetSceneState.coreY - heroGroup.position.y) * 0.06;
+          const sc = heroGroup.scale.x + (targetSceneState.coreScale - heroGroup.scale.x) * 0.06;
+          heroGroup.scale.set(sc, sc, sc);
+
+          const cScale = containerCube.scale.x + (Math.max(0.01, targetSceneState.cubeMode) - containerCube.scale.x) * 0.06;
+          containerCube.scale.set(cScale, cScale, cScale);
+          containerCube.visible = cScale > 0.04;
+
+          const pScale = portalMesh.scale.x + (Math.max(0.01, targetSceneState.portalMode) - portalMesh.scale.x) * 0.06;
+          portalMesh.scale.set(pScale, pScale, pScale);
+          portalMesh.visible = pScale > 0.04;
+
+          tmpRingColor.setHex(targetSceneState.ringColor);
+          ringMat1.color.lerp(tmpRingColor, 0.06);
+          cageMat.color.lerp(tmpRingColor, 0.06);
+
+          tmpCoreColor.setHex(targetSceneState.coreColor);
+          coreMat.emissive.lerp(tmpCoreColor, 0.06);
+          containerMat.color.lerp(tmpCoreColor, 0.06);
+
+          const desiredCamX = targetSceneState.camX + mouseNX * 0.65;
+          const desiredCamY = targetSceneState.camY + mouseNY * 0.45;
+          camera.position.x += (desiredCamX - camera.position.x) * 0.05;
+          camera.position.y += (desiredCamY - camera.position.y) * 0.05;
+          camera.position.z += (targetSceneState.camZ - camera.position.z) * 0.05;
+          camera.lookAt(0, 0, 0);
+
+          renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        requestAnimationFrame(animate3D);
+      }
+
+      initThreeScene();
+
+      // Toggle 3D Motion Button
+      const btnToggle3D = document.getElementById('btnToggle3D');
+      const dot3D = document.getElementById('dot3D');
+      btnToggle3D.addEventListener('click', () => {
+        is3DRunning = !is3DRunning;
+        dot3D.classList.toggle('bg-emerald-400', is3DRunning);
+        dot3D.classList.toggle('animate-pulse', is3DRunning);
+        dot3D.classList.toggle('bg-slate-500', !is3DRunning);
+        btnToggle3D.classList.toggle('text-emerald-300', is3DRunning);
+        btnToggle3D.classList.toggle('text-slate-400', !is3DRunning);
+      });
+
+      // ========== 3D CARD HOVER TILT INTERACTION ==========
+      document.querySelectorAll('.tilt-card').forEach((card) => {
+        card.addEventListener('mousemove', (e) => {
+          const rect = card.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width - 0.5;
+          const y = (e.clientY - rect.top) / rect.height - 0.5;
+          card.style.transform =
+            'perspective(950px) rotateY(' + (x * 8).toFixed(2) + 'deg) rotateX(' + (-y * 8).toFixed(2) + 'deg) translateZ(6px)';
+        });
+        card.addEventListener('mouseleave', () => {
+          card.style.transform = '';
+        });
+      });
+
+      // ========== DECK NAVIGATION ==========
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const totalSlides = slides.length;
+      let currentIndex = 0;
+
+      const progressBar = document.getElementById('progressBar');
+      const slideCounter = document.getElementById('slideCounter');
+      const headerSlideTitle = document.getElementById('headerSlideTitle');
+      const dotsContainer = document.getElementById('dotsContainer');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const btnStartDeck = document.getElementById('btnStartDeck');
+      const btnRestartDeck = document.getElementById('btnRestartDeck');
+      const btnOverview = document.getElementById('btnOverview');
+      const btnCloseOverview = document.getElementById('btnCloseOverview');
+      const overviewModal = document.getElementById('overviewModal');
+      const overviewGrid = document.getElementById('overviewGrid');
+      const btnFullscreen = document.getElementById('btnFullscreen');
+
+      slides.forEach((slide, idx) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.setAttribute('aria-label', 'الشريحة ' + (idx + 1));
+        dot.className = 'h-2 rounded-full transition-all duration-300 ' + (idx === 0 ? 'w-7 bg-sky-400' : 'w-2 bg-slate-600 hover:bg-slate-400');
+        dot.addEventListener('click', () => goToSlide(idx));
+        dotsContainer.appendChild(dot);
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'overview-item text-right p-3.5 rounded-xl bg-slate-900/85 hover:bg-sky-500/15 border border-slate-800 hover:border-sky-400/40 transition flex items-center gap-3';
+        card.innerHTML =
+          '<span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-300 font-black text-xs flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
+          '<span class="text-xs sm:text-sm font-bold text-slate-200 truncate">' + (slide.dataset.title || ('شريحة ' + (idx + 1))) + '</span>';
+        card.addEventListener('click', () => {
+          goToSlide(idx);
+          closeOverview();
+        });
+        overviewGrid.appendChild(card);
+      });
+
+      function updateUI() {
+        const dots = dotsContainer.querySelectorAll('button');
+        dots.forEach((d, i) => {
+          d.className = 'h-2 rounded-full transition-all duration-300 ' + (i === currentIndex ? 'w-7 bg-sky-400' : 'w-2 bg-slate-600 hover:bg-slate-400');
+        });
+        const items = overviewGrid.querySelectorAll('.overview-item');
+        items.forEach((item, i) => {
+          item.classList.toggle('border-sky-400', i === currentIndex);
+          item.classList.toggle('bg-sky-500/15', i === currentIndex);
+        });
+        slideCounter.textContent = (currentIndex + 1) + ' / ' + totalSlides;
+        progressBar.style.width = (((currentIndex + 1) / totalSlides) * 100) + '%';
+        headerSlideTitle.textContent = slides[currentIndex].dataset.title || '';
+        btnPrev.disabled = currentIndex === 0;
+        btnNext.disabled = currentIndex === totalSlides - 1;
+        targetSceneState = slide3DPresets[currentIndex] || slide3DPresets[0];
+      }
+
+      function goToSlide(targetIdx) {
+        if (targetIdx < 0 || targetIdx >= totalSlides || targetIdx === currentIndex) return;
+        const movingForward = targetIdx > currentIndex;
+        const oldSlide = slides[currentIndex];
+        const newSlide = slides[targetIdx];
+
+        oldSlide.classList.remove('active');
+        oldSlide.classList.toggle('from-right', movingForward);
+
+        newSlide.classList.toggle('from-right', !movingForward);
+        void newSlide.offsetWidth;
+        newSlide.classList.add('active');
+        newSlide.scrollTop = 0;
+
+        currentIndex = targetIdx;
+        threeBoost = 2.6; // Burst 3D orbital energy on slide switch
+        updateUI();
+      }
+
+      btnNext.addEventListener('click', () => goToSlide(currentIndex + 1));
+      btnPrev.addEventListener('click', () => goToSlide(currentIndex - 1));
+      if (btnStartDeck) btnStartDeck.addEventListener('click', () => goToSlide(1));
+      if (btnRestartDeck) btnRestartDeck.addEventListener('click', () => goToSlide(0));
+
+      function openOverview() {
+        overviewModal.classList.remove('hidden');
+        overviewModal.classList.add('flex');
+      }
+      function closeOverview() {
+        overviewModal.classList.add('hidden');
+        overviewModal.classList.remove('flex');
+      }
+
+      btnOverview.addEventListener('click', openOverview);
+      btnCloseOverview.addEventListener('click', closeOverview);
+      overviewModal.addEventListener('click', (e) => {
+        if (e.target === overviewModal) closeOverview();
+      });
+
+      btnFullscreen.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeOverview(); return; }
+        if (!overviewModal.classList.contains('hidden')) return;
+        if (e.key === 'ArrowLeft' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          goToSlide(currentIndex + 1);
+        } else if (e.key === 'ArrowRight' || e.key === 'PageUp') {
+          e.preventDefault();
+          goToSlide(currentIndex - 1);
+        } else if (e.key === 'Home') {
+          goToSlide(0);
+        } else if (e.key === 'End') {
+          goToSlide(totalSlides - 1);
+        } else if (e.key.toLowerCase() === 'g') {
+          openOverview();
+        } else if (e.key.toLowerCase() === 'f') {
+          btnFullscreen.click();
+        }
+      });
+
+      let touchStartX = 0;
+      const deckStage = document.getElementById('deckStage');
+      deckStage.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].clientX; }, { passive: true });
+      deckStage.addEventListener('touchend', (e) => {
+        const diff = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(diff) > 55) {
+          if (diff > 0) goToSlide(currentIndex + 1);
+          else goToSlide(currentIndex - 1);
+        }
+      }, { passive: true });
+
+      // ========== SLIDE 3: GIT CYCLE SIMULATOR ==========
+      const btnPlayGitCycle = document.getElementById('btnPlayGitCycle');
+      const gitCycleLog = document.getElementById('gitCycleLog');
+      let gitTimers = [];
+
+      btnPlayGitCycle.addEventListener('click', () => {
+        gitTimers.forEach(clearTimeout);
+        gitTimers = [];
+        threeBoost = 3.2;
+        const msgs = [
+          { t: 100, text: '$ [Local Git] git add . → تجهيز الملفات المعدّلة محلياً بدون إنترنت' },
+          { t: 1050, text: '$ [Local Git] git commit -m "Add feature" → حفظ نسخة مؤرّخة في سجل Git ✓' },
+          { t: 2100, text: '$ [Cloud Sync] git push origin main ↑ → رفع التعديلات إلى سحابة GitHub...' },
+          { t: 3150, text: '$ [Teammate] git pull ↓ → استلم زميلك التحديثات الجديدة في ثوانٍ بنجاح! 🚀' }
+        ];
+        msgs.forEach((m) => {
+          gitTimers.push(setTimeout(() => { gitCycleLog.textContent = m.text; }, m.t));
+        });
+      });
+
+      // ========== SLIDE 5: CODESPACES BOOT SIMULATOR ==========
+      const btnBootCodespace = document.getElementById('btnBootCodespace');
+      const csConsoleLine = document.getElementById('csConsoleLine');
+      const csStatusBadge = document.getElementById('csStatusBadge');
+      let bootTimers = [];
+
+      btnBootCodespace.addEventListener('click', () => {
+        bootTimers.forEach(clearTimeout);
+        bootTimers = [];
+        threeBoost = 3.6;
+        const stages = [0, 1, 2, 3].map((i) => document.getElementById('boot' + i));
+        stages.forEach((s) => s.classList.remove('active-boot', 'ready-boot'));
+
+        const seq = [
+          { t: 120, i: 0, badge: 'جاري الطلب...', msg: '> طلب إنشاء Codespace من github.com...' },
+          { t: 950, i: 1, badge: 'تشغيل VM سحابي', msg: '> تجهيز خادم سحابي (Linux Container + Python + Git)...' },
+          { t: 1950, i: 2, badge: 'استنساخ الكود', msg: '> استنساخ المستودع تلقائياً داخل الحاوية السحابية...' },
+          { t: 2950, i: 3, badge: 'متصل ويعمل ●', msg: '> VS Code مفتوح في المتصفح! Output: Hello from Cloud! ✓' }
+        ];
+
+        seq.forEach((step, idx) => {
+          bootTimers.push(setTimeout(() => {
+            if (idx > 0) {
+              stages[idx - 1].classList.remove('active-boot');
+              stages[idx - 1].classList.add('ready-boot');
+            }
+            stages[step.i].classList.add('active-boot');
+            csStatusBadge.textContent = step.badge;
+            csConsoleLine.textContent = step.msg;
+            if (idx === seq.length - 1) {
+              bootTimers.push(setTimeout(() => {
+                stages[step.i].classList.remove('active-boot');
+                stages[step.i].classList.add('ready-boot');
+                csStatusBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+              }, 700));
+            }
+          }, step.t));
+        });
+      });
+
+      // ========== SLIDE 6: LOCAL VS CODESPACES RACE ==========
+      const btnStartRace = document.getElementById('btnStartRace');
+      const raceLocalBar = document.getElementById('raceLocalBar');
+      const raceCloudBar = document.getElementById('raceCloudBar');
+      const raceLocalStatus = document.getElementById('raceLocalStatus');
+      const raceCloudStatus = document.getElementById('raceCloudStatus');
+      let raceTimers = [];
+
+      btnStartRace.addEventListener('click', () => {
+        raceTimers.forEach(clearTimeout);
+        raceTimers = [];
+        threeBoost = 4.2;
+        raceLocalBar.style.width = '5%';
+        raceCloudBar.style.width = '5%';
+        raceLocalStatus.textContent = 'جاري تحميل VS Code و Python...';
+        raceCloudStatus.textContent = 'الضغط على Create Codespace...';
+
+        raceTimers.push(setTimeout(() => {
+          raceCloudBar.style.width = '58%';
+          raceCloudStatus.textContent = 'تجهيز الحاوية السحابية في ثوانٍ...';
+          raceLocalBar.style.width = '24%';
+          raceLocalStatus.textContent = 'تثبيت المكتبات وضبط متغيرات PATH...';
+        }, 650));
+
+        raceTimers.push(setTimeout(() => {
+          raceCloudBar.style.width = '100%';
+          raceCloudStatus.textContent = 'جاهز للبرمجة والتشغيل في السحابة! (أقل من دقيقة) ✅';
+          raceLocalBar.style.width = '42%';
+          raceLocalStatus.textContent = 'خطأ تعارض إصدارات! جاري البحث عن حل... ⚠️';
+        }, 1600));
+
+        raceTimers.push(setTimeout(() => {
+          raceLocalBar.style.width = '56%';
+          raceLocalStatus.textContent = 'ما زال يجهّز البيئة المحلية... (استغرق وقتاً طويلاً) ❌';
+        }, 2800));
+      });
+
+      // ========== SLIDE 7: INTERACTIVE LIVE LAB CHECKLIST ==========
+      const labSteps = document.querySelectorAll('.lab-step');
+      const labProgressBar = document.getElementById('labProgressBar');
+      const labProgressText = document.getElementById('labProgressText');
+      const completedLabs = new Set();
+
+      labSteps.forEach((step) => {
+        step.addEventListener('click', () => {
+          const id = step.dataset.lab;
+          const badge = step.querySelector('.step-check');
+          if (completedLabs.has(id)) {
+            completedLabs.delete(id);
+            step.classList.remove('done-step');
+            badge.textContent = String(Number(id) + 1);
+          } else {
+            completedLabs.add(id);
+            step.classList.add('done-step');
+            badge.textContent = '✓';
+            threeBoost = 2.4;
+          }
+          const count = completedLabs.size;
+          labProgressBar.style.width = ((count / labSteps.length) * 100) + '%';
+          labProgressText.textContent = count === labSteps.length
+            ? '5 / 5 — اكتمل المختبر العملي بنجاح! 🚀'
+            : (count + ' / ' + labSteps.length + ' مكتمل');
+        });
+      });
+
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
